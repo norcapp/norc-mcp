@@ -1,3 +1,5 @@
+import { VERSION } from './version.js'
+
 export class VaultApiError extends Error {
   status: number
   requestId?: string
@@ -44,7 +46,8 @@ export class VaultClient {
     try {
       res = await fetch(`${this.baseUrl}${path}`, {
         method,
-        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', ...extra },
+        // The User-Agent lets Norc tell MCP traffic from norc-cli's in its API usage analytics.
+        headers: { Authorization: `Bearer ${this.apiKey}`, 'Content-Type': 'application/json', 'User-Agent': `norc-mcp/${VERSION}`, ...extra },
         body: body !== undefined ? JSON.stringify(body) : undefined,
         signal: AbortSignal.timeout(this.timeoutMs),
       })

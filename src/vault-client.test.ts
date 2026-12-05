@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest'
 import { VaultClient, VaultApiError } from './vault-client.js'
+import { VERSION } from './version.js'
 
 const fetchMock = vi.fn()
 beforeEach(() => { fetchMock.mockReset(); vi.stubGlobal('fetch', fetchMock) })
@@ -11,6 +12,7 @@ describe('VaultClient', () => {
     await client.get('/api/v1/jobs')
     const [, init] = fetchMock.mock.calls[0]
     expect(init.headers.Authorization).toBe('Bearer norc_sk_test')
+    expect(init.headers['User-Agent']).toBe(`norc-mcp/${VERSION}`)
   })
 
   it('maps failures to a stable message plus the request id, never upstream text', async () => {

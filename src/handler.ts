@@ -2,6 +2,7 @@ import type { IncomingMessage, ServerResponse } from 'node:http'
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js'
 import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js'
 import { VaultClient } from './vault-client.js'
+import { VERSION } from './version.js'
 import { registerJobTools } from './tools/jobs.js'
 import { registerGitopsTools } from './tools/gitops.js'
 import { registerMachineTools } from './tools/machines.js'
@@ -37,7 +38,7 @@ export function extractApiKey(headers: Headers): string | null {
 }
 
 export function buildServer(apiKey: string): McpServer {
-  const server = new McpServer({ name: 'norc-mcp', version: '0.4.3' })
+  const server = new McpServer({ name: 'norc-mcp', version: VERSION })
   const client = new VaultClient(apiKey, VAULT_BASE_URL)
   registerJobTools(server, client)
   registerMachineTools(server, client)
