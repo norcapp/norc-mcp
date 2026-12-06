@@ -10,12 +10,26 @@ const DEFAULT_MAX = 200
 const COMMAND_MAX = 500
 const FULL_MAX = 4096
 
-// Control chars become a space; invisible/bidi formatting chars are dropped.
-const CONTROL = /[\u0000-\u001f\u007f-\u009f]/g
-const INVISIBLE = /[\u00ad\u061c\u200b-\u200f\u2028-\u202e\u2060-\u206f\ufeff]/g
+// Mirror of packages/types/src/invisible.ts in the norc repo. Outside an emoji sequence, control chars become a
+// space and invisible/bidi/joiner/variation-selector/tag characters are dropped. Inside a well-formed emoji
+// sequence (keycap, flag pair, pictograph + VS16/skin tone, ZWJ-joined) they are kept. Tag characters are
+// allowed only in the three RGI subdivision flags (England/Scotland/Wales); any other tag run would smuggle ASCII.
+const CONTROL = /[\u0000-\u001f\u007f-\u009f]/
+const INVISIBLE_SRC =
+  '[\\u0000-\\u001f\\u007f-\\u009f\\u00ad\\u034f\\u061c\\u115f\\u1160\\u17b4\\u17b5\\u180b-\\u180e\\u200b-\\u200f\\u2028-\\u202e\\u2060-\\u206f\\u3164\\ufe00-\\ufe0f\\ufeff\\uffa0]' +
+  '|[\\u{e0000}-\\u{e007f}]|[\\u{e0100}-\\u{e01ef}]'
+const PICT = '\\p{Extended_Pictographic}[\\ufe0e\\ufe0f]?[\\u{1f3fb}-\\u{1f3ff}]?'
+const UNIT =
+  '\\u{1f3f4}\\u{e0067}\\u{e0062}(?:\\u{e0065}\\u{e006e}\\u{e0067}|\\u{e0073}\\u{e0063}\\u{e0074}|\\u{e0077}\\u{e006c}\\u{e0073})\\u{e007f}' +
+  `|\\p{Regional_Indicator}{2}|[0-9#*]\\ufe0f?\\u20e3|${PICT}`
+const EMOJI_SEQUENCE = `(?:${UNIT})(?:\\u200d(?:${UNIT}))*`
+const GUARD_RE = new RegExp(`(${EMOJI_SEQUENCE})|${INVISIBLE_SRC}`, 'gu')
+
+const stripInvisible = (s: string): string =>
+  s.replace(GUARD_RE, (m, emoji?: string) => (emoji !== undefined ? m : CONTROL.test(m) ? ' ' : ''))
 
 export function clean(value: string, max = DEFAULT_MAX): string {
-  const s = value.replace(CONTROL, ' ').replace(INVISIBLE, '')
+  const s = stripInvisible(value)
   return s.length > max ? `${s.slice(0, max)}...[truncated: ${s.length} chars total; use get_job for the full text]` : s
 }
 
