@@ -28,9 +28,41 @@ const GUARD_RE = new RegExp(`(${EMOJI_SEQUENCE})|${INVISIBLE_SRC}`, 'gu')
 const stripInvisible = (s: string): string =>
   s.replace(GUARD_RE, (m, emoji?: string) => (emoji !== undefined ? m : CONTROL.test(m) ? ' ' : ''))
 
+// max counts code points (the marker's "chars"), not UTF-16 units, and the cut lands on a grapheme boundary so
+// a truncated emoji sequence never leaves a lone surrogate, trailing ZWJ or half a flag/family.
+let segmenter: Intl.Segmenter | null | undefined
+const getSegmenter = (): Intl.Segmenter | null => {
+  if (segmenter === undefined) segmenter = typeof Intl.Segmenter === 'function' ? new Intl.Segmenter(undefined, { granularity: 'grapheme' }) : null
+  return segmenter
+}
+
+// Fallback without Intl.Segmenter: cut at max code points, drop a dangling ZWJ, and step back one code point when
+// the cut separates a base from its VS/skin-tone/keycap/tag/ZWJ continuation. Best effort; Segmenter is the norm.
+const CONTINUES = /^[\u200d\ufe0e\ufe0f\u20e3\u{1f3fb}-\u{1f3ff}\u{e0000}-\u{e007f}]/u
+function truncateCodePoints(cps: string[], max: number): string {
+  let end = max
+  if (CONTINUES.test(cps[end] ?? '')) end -= 1
+  while (end > 0 && cps[end - 1] === '\u200d') end -= 1
+  return cps.slice(0, end).join('')
+}
+
+function truncate(s: string, max: number): string {
+  let count = 0
+  let out = ''
+  const seg = getSegmenter()
+  if (!seg) return truncateCodePoints([...s], max)
+  for (const { segment } of seg.segment(s)) {
+    count += [...segment].length
+    if (count > max) break
+    out += segment
+  }
+  return out
+}
+
 export function clean(value: string, max = DEFAULT_MAX): string {
   const s = stripInvisible(value)
-  return s.length > max ? `${s.slice(0, max)}...[truncated: ${s.length} chars total; use get_job for the full text]` : s
+  const total = [...s].length
+  return total > max ? `${truncate(s, max)}...[truncated: ${total} chars total; use get_job for the full text]` : s
 }
 
 function sanitize(value: unknown, key: string, full: boolean): unknown {

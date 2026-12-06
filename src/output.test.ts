@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi } from 'vitest'
 import { clean, framed, approvalNotice } from './output.js'
 import { looksLikeCron } from './validation.js'
 
@@ -28,6 +28,7 @@ describe('clean', () => {
 
 const SET = ['😀', '👍🏽', '🇬🇧', '❤️', '👨‍👩‍👧', 'Backup 🚀 nightly']
 const tag = (t: string) => [...t].map((c) => String.fromCodePoint(0xe0000 + c.charCodeAt(0))).join('')
+const LONE_SURROGATE = /[\ud800-\udbff](?![\udc00-\udfff])|(?<![\ud800-\udbff])[\udc00-\udfff]/
 const FLAG = '\u{1F3F4}' + tag('gbsct') + '\u{E007F}'
 
 describe('clean keeps emoji, still strips invisible characters', () => {
@@ -61,6 +62,33 @@ describe('clean keeps emoji, still strips invisible characters', () => {
   })
   it('still turns controls into spaces and a masked emoji cannot hide them', () => {
     expect(clean('\r😀\n')).toBe(' 😀 ')
+  })
+  it('truncation lands on a whole grapheme, never a lone surrogate or dangling joiner', () => {
+    const family = '👨‍👩‍👧' // 5 code points
+    for (const max of [1, 4, 5, 6, 9, 11, 12]) {
+      const out = clean(family.repeat(10), max).split('...[truncated')[0]
+      expect(out).not.toMatch(/\ufffd/)
+      expect(out).not.toMatch(LONE_SURROGATE)
+      expect(out).toBe(family.repeat(Math.floor(max / 5)))
+    }
+    expect(clean('🇬🇧'.repeat(5), 3)).toBe('🇬🇧...[truncated: 10 chars total; use get_job for the full text]')
+    expect(clean('😀'.repeat(300))).toContain('truncated: 300 chars total')
+    expect(clean('😀'.repeat(200))).toBe('😀'.repeat(200))
+  })
+  it('code-point fallback (no Intl.Segmenter) also avoids a dangling joiner', async () => {
+    const intl = Intl as unknown as { Segmenter: unknown }
+    const orig = intl.Segmenter
+    intl.Segmenter = undefined
+    try {
+      vi.resetModules()
+      const { clean: c } = await import('./output.js')
+      const out = c('👨‍👩‍👧'.repeat(10), 7).split('...[truncated')[0]
+      expect(out).not.toMatch(LONE_SURROGATE)
+      expect(out).not.toMatch(/\u200d$/)
+      expect(out).toBe('👨‍👩‍👧👨')
+    } finally {
+      intl.Segmenter = orig
+    }
   })
   it('framed output keeps emoji in values', () => {
     expect(framed({ name: 'Backup 🚀 nightly 👨‍👩‍👧' })).toContain('Backup 🚀 nightly 👨‍👩‍👧')
