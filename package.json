@@ -1,6 +1,6 @@
 {
   "name": "norc-mcp",
-  "version": "0.4.3",
+  "version": "0.4.4",
   "mcpName": "io.github.norcapp/norc-mcp",
   "description": "MCP server for connecting AI platforms to your norc account — manage cron jobs, machines, and run history.",
   "type": "module",
