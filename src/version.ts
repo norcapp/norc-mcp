@@ -1,2 +1,2 @@
 // Bumped with package.json and server.json on every release (lockstep with norc-cli).
-export const VERSION = '0.4.4'
+export const VERSION = '0.5.0'
